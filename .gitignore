@@ -1,0 +1,27 @@
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# macOS
+.DS_Store
+
+# Recorded sessions can get large; keep the folder, not the contents.
+# Un-ignore specific recordings if you want them as regression fixtures.
+recordings/*
+!recordings/.gitkeep
+
+# Papers are copyrighted: keep them locally, link to them in the README.
+docs/*.pdf
+
+# MANO hand model (Approach B): its license forbids redistribution.
+MANO_*.pkl
+
+# AI agent files: local only, not part of the public repo.
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.claude/
