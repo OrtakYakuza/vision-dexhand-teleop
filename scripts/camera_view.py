@@ -1,8 +1,9 @@
 """Show live camera image in a window. Press q to quit."""
 
+import time
+
 import cv2
 import mediapipe as mp
-import time
 
 cap = cv2.VideoCapture(0)  # 0 = built-in camera
 if not cap.isOpened():
