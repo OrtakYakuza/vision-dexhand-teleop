@@ -2,9 +2,9 @@
 
 Camera-based teleoperation of a dexterous robot hand. A ZED M camera films the operator's hand, a hand tracker extracts 21 keypoints, a retargeter turns them into robot joint angles, and the robot hand copies the motion in real time: first in simulation (MuJoCo), then on hardware.
 
-The target is our club's custom 18-DoF hand. The open-source [ORCA hand](https://www.orcahand.com/) is used as a fallback model and early hardware test bed.
+The target is our club's custom 18-DoF hand. Updates will follow :) 
 
-> **Status:** Phase 0 (project setup). The environment and tooling are in place; the pipeline layers are not implemented yet.
+> **Status:** Builidng first demo-able version
 
 ## Pipeline
 
@@ -19,9 +19,6 @@ L5  Output          MuJoCo sim / motor driver     → hand moves
 
 Each layer has one job and talks to the others only through the shared types `Frame`, `HandObservation` and `JointCommand`. That makes the tracker, the robot model and the output swappable through configuration. Joints are always addressed by name, never by index.
 
-- **Approach A (current):** MediaPipe + dex-retargeting on a MacBook (Apple Silicon), driving the hand in simulation.
-- **Approach B (later):** WiLoR as the tracker for better accuracy under occlusion; developed on an NVIDIA GPU, run live on an NVIDIA DGX Spark. Nothing after the tracking layer changes.
-
 The full plan with phases and milestones is in [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Setup
@@ -30,6 +27,14 @@ Requires [uv](https://docs.astral.sh/uv/). uv installs the pinned Python version
 
 ```bash
 uv sync
+```
+
+## Run
+
+Live hand tracking with the built-in camera (press `q` to quit):
+
+```bash
+uv run python scripts/camera_view.py
 ```
 
 ## Development
