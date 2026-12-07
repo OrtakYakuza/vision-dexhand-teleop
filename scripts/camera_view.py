@@ -1,11 +1,10 @@
 """Show live camera image in a window. Press q to quit
 
 now we have this camera view file which opens camera takes picture,
-applies mediapipe and streams us live ouput. 
-The idea is that we now make a mediapipe_tracker.py file which takes frame object from camera view 
-feeds it into mediapipe_tracker.py where we apply media pipe logic and turn output into handobservation 
+applies mediapipe and streams us live ouput.
+The idea is that we now make a mediapipe_tracker.py file which takes frame object from camera view
+feeds it into mediapipe_tracker.py where we apply media pipe logic and turn output into handobservation
 which we then pass back to camera_view to watch and to retargeter for data"""
-
 
 import time
 
