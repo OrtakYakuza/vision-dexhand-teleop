@@ -1,29 +1,29 @@
-"""Show live camera image in a window. Press q to quit
-
-now we have this camera view file which opens camera takes picture,
-applies mediapipe and streams us live ouput.
-The idea is that we now make a mediapipe_tracker.py file which takes frame object from camera view
-feeds it into mediapipe_tracker.py where we apply media pipe logic and turn output into handobservation
-which we then pass back to camera_view to watch and to retargeter for data"""
+"""Show live camera image in a window. Press q to quit"""
 
 import time
+from itertools import pairwise
 
 import cv2
-import mediapipe as mp
 import numpy as np
 
-from tracking.types import Frame
+from tracking.mediapipe_tracker import MediaPipeTracker
+from tracking.types import Frame, Keypoint
+
+# lines to draw: each row is a chain of keypoints, with a line between each neighbouring pair
+HAND_LINES = [
+    [Keypoint.WRIST, Keypoint.THUMB_CMC, Keypoint.THUMB_MCP, Keypoint.THUMB_IP, Keypoint.THUMB_TIP],
+    [Keypoint.WRIST, Keypoint.INDEX_MCP, Keypoint.INDEX_PIP, Keypoint.INDEX_DIP, Keypoint.INDEX_TIP],
+    [Keypoint.WRIST, Keypoint.MIDDLE_MCP, Keypoint.MIDDLE_PIP, Keypoint.MIDDLE_DIP, Keypoint.MIDDLE_TIP],
+    [Keypoint.WRIST, Keypoint.RING_MCP, Keypoint.RING_PIP, Keypoint.RING_DIP, Keypoint.RING_TIP],
+    [Keypoint.WRIST, Keypoint.PINKY_MCP, Keypoint.PINKY_PIP, Keypoint.PINKY_DIP, Keypoint.PINKY_TIP],
+    [Keypoint.INDEX_MCP, Keypoint.MIDDLE_MCP, Keypoint.RING_MCP, Keypoint.PINKY_MCP],  # across the knuckles
+]
 
 cap = cv2.VideoCapture(0)  # 0 = built-in camera
 if not cap.isOpened():
     raise RuntimeError("Could not open the camera")
 
-options = mp.tasks.vision.HandLandmarkerOptions(
-    base_options=mp.tasks.BaseOptions(model_asset_path="models/hand_landmarker.task"),  # which model file
-    running_mode=mp.tasks.vision.RunningMode.VIDEO,  # live video, not single photos
-    num_hands=1,  # look for one hand
-)
-landmarker = mp.tasks.vision.HandLandmarker.create_from_options(options)  # create the hand finder
+tracker = MediaPipeTracker()  # loads the model once
 
 while True:
     ok, image = cap.read()  # grab one picture
@@ -37,14 +37,20 @@ while True:
     )  # OpenCV stores colors as BGR, MediaPipe wants RGB
     # convert to what is defined by frame layer
     frame = Frame(image=rgb, timestamp=time.monotonic())
-    # wrap it in MediaPipes image type
-    mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=frame.image)
-    result = landmarker.detect_for_video(mp_image, int(frame.timestamp * 1000))  # find the hand
+    obs = tracker.process(frame)  # HandObservation, or None when there is no hand
 
-    for hand in result.hand_landmarks:
-        mp.tasks.vision.drawing_utils.draw_landmarks(
-            image, hand, mp.tasks.vision.HandLandmarksConnections.HAND_CONNECTIONS
-        )  # draw the 21 points, plus lines connecting them
+    if obs is not None:
+        # draw on image (OpenCV's own BGR copy), not on frame.image, which is read-only
+        for chain in HAND_LINES:
+            for a, b in pairwise(chain):  # (wrist, cmc), (cmc, mcp), (mcp, ip), ...
+                xa, ya = obs.keypoints_2d[a]
+                xb, yb = obs.keypoints_2d[b]
+                cv2.line(image, (int(xa), int(ya)), (int(xb), int(yb)), (255, 255, 255), 2)  # white, 2 px thick
+        # dots after the lines, so they sit on top
+        for x, y in obs.keypoints_2d:
+            cv2.circle(image, (int(x), int(y)), 4, (0, 255, 0), -1)  # green filled dot, radius 4 px
+        label = f"{obs.handedness} {obs.confidence:.2f}"
+        cv2.putText(image, label, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
 
     cv2.imshow("camera", image)  # show it in window called "camera"
 
@@ -52,5 +58,5 @@ while True:
         break
 
 cap.release()
-landmarker.close()
+tracker.close()
 cv2.destroyAllWindows()
