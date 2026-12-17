@@ -1,7 +1,62 @@
 import mediapipe as mp
 import numpy as np
+from numpy.typing import NDArray
 
-from tracking.types import Frame, HandObservation, Keypoint
+from tracking.types import Frame, Handedness, HandObservation, Keypoint
+
+# renames palm_frame's axes to dex-retargeting's, per hand
+OPERATOR2MANO: dict[Handedness, NDArray[np.float64]] = {
+    "right": np.array([[0, 0, -1], [-1, 0, 0], [0, 1, 0]], dtype=np.float64),
+    "left": np.array([[0, 0, -1], [1, 0, 0], [0, -1, 0]], dtype=np.float64),
+}
+
+
+def palm_frame(keypoints_3d: NDArray[np.float64]) -> NDArray[np.float64]:
+    """palm axes as a 3x3 matrix R (columns = x,y,z), in Mediapipes world axes
+
+    keypoints_3d: (21, 3), wrist already subtracted.
+    """
+    wrist = keypoints_3d[Keypoint.WRIST]
+    index = keypoints_3d[Keypoint.INDEX_MCP]
+    middle = keypoints_3d[Keypoint.MIDDLE_MCP]
+
+    # x: along the palm, from the middle knuckle toward the wrist
+    x = wrist - middle
+    x = x / np.linalg.norm(x)
+
+    # y: perpendicular to the palm (cross product of two vectors that lie in the palm)
+    y = np.cross(index - wrist, middle - wrist)
+    y = y / np.linalg.norm(y)
+
+    # z: perpendicular to both, across the knuckles
+    z = np.cross(x, y)
+
+    # z must point toward the index side; if not, flip y and z together
+    # (flipping only one would give a mirror image instead of a rotation)
+    if np.dot(z, index - middle) < 0:
+        y = -y
+        z = -z
+
+    return np.column_stack([x, y, z])  # this is rotation matrix
+
+
+r"""
+     pinky  ring  middle  index
+       |     |      |      |
+       |     |      |      |
+       o-----o------o------o
+       |                   |
+       |       palm        |   / thumb
+       |                   |  /
+        \_________________/
+                 ●──────────▶ z   (toward index / thumb side)
+                 │ wrist
+                 │
+                 ▼
+                 x   (toward your forearm)
+
+        y  ⊗  = into the screen, out of the BACK of your hand
+"""
 
 
 class MediaPipeTracker:
@@ -31,14 +86,19 @@ class MediaPipeTracker:
 
         # 5. which hand, and how sure MediaPipe is about it
         hand = result.handedness[0][0]
+        handedness: Handedness = hand.category_name.lower()
+
+        # 6. palm axes instead of camera axes, renamed to dex-retargeting's
+        palm_rotation = palm_frame(keypoints_3d)
+        keypoints_3d = keypoints_3d @ palm_rotation @ OPERATOR2MANO[handedness]
 
         print(keypoints_2d, keypoints_3d)
 
         return HandObservation(
             keypoints_3d=keypoints_3d,
             keypoints_2d=keypoints_2d,
-            palm_rotation=np.eye(3),  # placeholder until the palm rotation step
-            handedness=hand.category_name.lower(),
+            palm_rotation=palm_rotation,
+            handedness=handedness,
             confidence=float(hand.score),
             timestamp=frame.timestamp,
         )
